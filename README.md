@@ -20,6 +20,22 @@ Explain complex systems using visuals and simple terms.
 
 Whether you're preparing for a System Design Interview or you simply want to understand how systems work beneath the surface, we hope this repository will help you achieve that.
 
+> ## ⚠️ Ghi chú về bản dịch tiếng Việt
+>
+> Đây là **bản fork dịch tiếng Việt**, không phải kho lưu trữ chính thức.
+>
+> - **Bản gốc:** https://github.com/ByteByteGoHq/system-design-101
+> - **Bản quyền nội dung gốc thuộc về ByteByteGo** và các tác giả gốc.
+> - Giấy phép gốc: [CC BY-NC-ND 4.0](./LICENSE.md).
+> - Fork này **chỉ dịch nội dung sang tiếng Việt** (thư mục `data-vi/`),
+>   không thay đổi nội dung kỹ thuật, hình ảnh hay sơ đồ.
+> - Bản dịch chỉ dùng cho mục đích **học tập, phi thương mại**.
+> - Chi tiết đầy đủ: [NOTICE.md](./NOTICE.md).
+>
+> *This is an unofficial Vietnamese translation fork. All original content is
+> the property of ByteByteGo and is licensed under CC BY-NC-ND 4.0. See
+> [NOTICE.md](./NOTICE.md) for details.*
+
 # Table of Contents
 
 <!-- TOC -->
