@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Design 101</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+  :root { --bg:#fff; --fg:#1f2328; --muted:#656d76; --line:#e5e7eb; --side:#f7f8fa; --accent:#2563eb; --hover:#eef2ff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --fg:#e6e6e6; --muted:#9aa4b2; --line:#262a33; --side:#151821; --accent:#7aa2ff; --hover:#1d2333; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; display:flex; height:100vh; }
+  aside { width:320px; flex-shrink:0; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  aside header { padding:16px; border-bottom:1px solid var(--line); }
+  aside h1 { font-size:17px; margin:0 0 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  aside h1 a { color:inherit; text-decoration:none; }
+  #lang { flex-shrink:0; font:inherit; font-size:12px; font-weight:600; padding:3px 10px; border:1px solid var(--line); border-radius:999px; background:var(--bg); color:var(--muted); cursor:pointer; }
+  #lang:hover { border-color:var(--accent); color:var(--accent); background:var(--hover); }
+  #search { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+  nav { overflow-y:auto; flex:1; padding:8px 0 24px; }
+  details summary { cursor:pointer; padding:6px 16px; font-weight:600; font-size:14px; list-style:none; display:flex; justify-content:space-between; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary span { color:var(--muted); font-weight:400; }
+  nav a { display:block; padding:4px 16px 4px 28px; color:var(--fg); text-decoration:none; font-size:13.5px; }
+  nav a:hover { background:var(--hover); }
+  nav a.active { color:var(--accent); background:var(--hover); font-weight:600; }
+  main { flex:1; overflow-y:auto; }
+  article { max-width:860px; margin:0 auto; padding:32px 24px 80px; }
+  article img { max-width:100%; height:auto; border-radius:8px; }
+  article a { color:var(--accent); }
+  article pre { background:var(--side); padding:12px; border-radius:6px; overflow-x:auto; }
+  article table { border-collapse:collapse; } article td, article th { border:1px solid var(--line); padding:6px 10px; }
+  .meta { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .tag { display:inline-block; background:var(--hover); color:var(--accent); border-radius:4px; padding:1px 8px; margin:0 6px 4px 0; font-size:12px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:12px 14px; text-decoration:none; color:inherit; }
+  .card:hover { border-color:var(--accent); }
+  .card b { display:block; margin-bottom:4px; } .card small { color:var(--muted); }
+  .pager { display:flex; gap:12px; margin-top:48px; padding-top:20px; border-top:1px solid var(--line); }
+  .pager a { flex:1; min-width:0; border:1px solid var(--line); border-radius:8px; padding:10px 14px; text-decoration:none; color:inherit; display:block; }
+  .pager a:hover { border-color:var(--accent); background:var(--hover); }
+  .pager a small { display:block; color:var(--muted); font-size:12px; margin-bottom:2px; }
+  .pager a b { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; }
+  .pager a.next { text-align:right; }
+  .pager span { flex:1; }
+  .pager .disabled { flex:1; }
+  #toggle { display:none; }
+  @media (max-width: 800px) {
+    body { flex-direction:column; }
+    aside { width:100%; max-height:45vh; border-right:0; border-bottom:1px solid var(--line); }
+    article { padding:20px 16px 60px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1><a href="#/">System Design 101</a><button id="lang" type="button" title="Chuyển ngữ">VI</button></h1>
+    <input id="search" type="search" placeholder="Tìm bài viết…" autocomplete="off">
+  </header>
+  <nav id="nav"></nav>
+</aside>
+<main><article id="content">Đang tải…</article></main>
+<script>
+const state = { index: null, byId: {}, lang: localStorage.getItem('lang') === 'en' ? 'en' : 'vi' }
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const md = text => DOMPurify.sanitize(marked.parse(text))
+
+// Append the current language to API calls so the server picks the right markdown file
+const api = path => fetch(`${path}${path.includes('?') ? '&' : '?'}lang=${state.lang}`).then(r => r.json().then(json => ({ ok: r.ok, json })))
+
+function renderLangButton() {
+  const btn = $('#lang')
+  btn.textContent = state.lang === 'vi' ? 'VI' : 'EN'
+  btn.title = state.lang === 'vi' ? 'Chuyển sang tiếng Anh' : 'Chuyển sang tiếng Việt'
+}
+
+// Sidebar: categories as collapsible groups, filtered by the search box
+function renderNav(query = '') {
+  const q = query.trim().toLowerCase()
+  const match = g => !q || g.title.toLowerCase().includes(q) || g.description.toLowerCase().includes(q)
+  const active = location.hash.split('/')[2]
+  $('#nav').innerHTML = state.index.categories.map(c => {
+    const guides = c.guides.map(id => state.byId[id]).filter(g => g && match(g))
+    if (!guides.length) return ''
+    const open = q || guides.some(g => g.id === active) ? 'open' : ''
+    return `<details ${open}><summary>${esc(c.title)} <span>${guides.length}</span></summary>${
+      guides.map(g => `<a href="#/guide/${g.id}" class="${g.id === active ? 'active' : ''}">${esc(g.title)}</a>`).join('')
+    }</details>`
+  }).join('') || '<p style="padding:0 16px;color:var(--muted)">Không tìm thấy kết quả</p>'
+}
+
+const cards = guides => `<div class="cards">${guides.map(g =>
+  `<a class="card" href="#/guide/${g.id}"><b>${esc(g.title)}</b><small>${esc(g.description)}</small></a>`).join('')}</div>`
+
+// Ordered list the prev/next pager walks through: the guides of the open category, else all guides
+function pagerList(categoryId) {
+  const cat = categoryId && state.index.categories.find(c => c.id === categoryId)
+  const items = cat ? cat.guides.map(g => state.byId[g]).filter(Boolean) : state.index.guides
+  return { items, base: '#/guide/' }
+}
+
+function renderPager(items, base, activeId) {
+  const i = items.findIndex(x => x.id === activeId)
+  if (i < 0) return ''
+  const link = (g, dir) => g
+    ? `<a class="${dir}" href="${base}${g.id}"><small>${dir === 'prev' ? '← Trước' : 'Tiếp →'}</small><b>${esc(g.title)}</b></a>`
+    : '<span class="disabled"></span>'
+  return `<nav class="pager">${link(items[i - 1], 'prev')}${link(items[i + 1], 'next')}</nav>`
+}
+
+// Same neighbours the pager shows, computed from the guide's single category (if any)
+function guideNeighbours(id) {
+  const g = state.byId[id]
+  const cats = g?.categories || []
+  const { items } = pagerList(cats.length === 1 ? cats[0] : null)
+  const i = items.findIndex(x => x.id === id)
+  return i < 0 ? { prev: null, next: null } : { prev: items[i - 1] || null, next: items[i + 1] || null }
+}
+
+function renderHome() {
+  const { categories, guides } = state.index
+  $('#content').innerHTML = `<h1>System Design 101</h1>
+    <p class="meta">${guides.length} bài viết · ${categories.length} chủ đề</p>
+    ${categories.map(c => `<h2><a href="#/category/${c.id}">${esc(c.title)}</a></h2>
+      <p class="meta">${esc(c.description)}</p>`).join('')}`
+}
+
+async function renderCategory(id) {
+  const cat = state.index.categories.find(c => c.id === id)
+  const { ok, json } = await api(`/api/category/${id}`)
+  if (!cat || !ok) return renderNotFound()
+  const { content } = json
+  const list = cat.guides.map(g => state.byId[g]).filter(Boolean)
+  const idx = state.index.categories.findIndex(c => c.id === id)
+  const prevCat = state.index.categories[idx - 1]
+  const nextCat = state.index.categories[idx + 1]
+  const link = (c, dir) => c
+    ? `<a class="${dir}" href="#/category/${c.id}"><small>${dir === 'prev' ? '← Chủ đề trước' : 'Chủ đề tiếp →'}</small><b>${esc(c.title)}</b></a>`
+    : '<span class="disabled"></span>'
+  $('#content').innerHTML = `<h1>${esc(cat.title)}</h1>${md(content)}
+    ${cards(list)}
+    <nav class="pager">${link(prevCat, 'prev')}${link(nextCat, 'next')}</nav>`
+}
+
+async function renderGuide(id) {
+  const { ok, json } = await api(`/api/guide/${id}`)
+  if (!ok) return renderNotFound()
+  const { data, content } = json
+  const cats = (data.categories || []).map(c => state.index.categories.find(x => x.id === c)).filter(Boolean)
+  const { items } = pagerList(cats.length === 1 ? cats[0].id : null)
+  $('#content').innerHTML = `<h1>${esc(data.title)}</h1>
+    <div class="meta">${esc(data.createdAt || '')} ${cats.map(c => `· <a href="#/category/${c.id}">${esc(c.title)}</a>`).join(' ')}<br>
+    ${(data.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>${md(content)}
+    ${renderPager(items, '#/guide/', id)}`
+  document.title = `${data.title} · System Design 101`
+}
+
+const renderNotFound = () => { $('#content').innerHTML = '<h1>Không tìm thấy</h1><p><a href="#/">Về trang chủ</a></p>' }
+
+// Hash router: #/, #/category/:id, #/guide/:id
+async function route() {
+  const [, kind, id] = location.hash.replace(/^#/, '').split('/')
+  document.title = 'System Design 101'
+  if (kind === 'guide') await renderGuide(id)
+  else if (kind === 'category') await renderCategory(id)
+  else renderHome()
+  renderNav($('#search').value)
+  $('main').scrollTop = 0
+}
+
+// Refetch the index (titles/descriptions in the new language) and re-render the current view
+async function loadIndex() {
+  const { json } = await api('/api/index')
+  state.index = json
+  state.byId = {}
+  state.index.guides.forEach(g => { state.byId[g.id] = g })
+}
+
+;(async () => {
+  await loadIndex()
+  $('#search').addEventListener('input', e => renderNav(e.target.value))
+  $('#lang').addEventListener('click', async () => {
+    state.lang = state.lang === 'vi' ? 'en' : 'vi'
+    localStorage.setItem('lang', state.lang)
+    renderLangButton()
+    await loadIndex()
+    await route()
+  })
+  window.addEventListener('hashchange', route)
+  // ← / → step through guides, mirroring the pager (ignored while typing in the search box)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const tag = document.activeElement?.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return
+    const id = location.hash.startsWith('#/guide/') ? location.hash.split('/')[2] : null
+    if (!id) return
+    const { prev, next } = guideNeighbours(id)
+    const target = e.key === 'ArrowLeft' ? prev : next
+    if (!target) return
+    e.preventDefault()
+    location.hash = `#/guide/${target.id}`
+  })
+  renderLangButton()
+  route()
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "system-design-101", "runtimeExecutable": "node", "runtimeArgs": ["viewer/server.mjs"], "port": 2102 }
+  ]
+}
